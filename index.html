@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Tebak Kata Modern - Minimalis</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: linear-gradient(-45deg, #2c3e50, #4ca1af, #2c3e50, #000000);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: white; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            height: 100vh; 
+            margin: 0;
+            overflow: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container { 
+            background: rgba(255, 255, 255, 0.1); 
+            padding: 1.2rem; 
+            border-radius: 15px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4); 
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.1);
+            text-align: center; 
+            width: 320px; 
+            position: relative;
+        }
+
+        .character-box {
+            font-size: 3rem;
+            margin-bottom: 5px;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: inline-block;
+        }
+
+        .jump { animation: jumpAnim 0.5s ease; }
+        @keyframes jumpAnim {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px) scale(1.1); }
+        }
+
+        .sad { animation: sadAnim 0.4s ease; }
+        @keyframes sadAnim {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px) rotate(-5deg); }
+            75% { transform: translateX(8px) rotate(5deg); }
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        #lives, #coins {
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 0.75rem;
+        }
+
+        #lives { background: rgba(231, 76, 60, 0.2); color: #ff7675; }
+        #coins { background: rgba(241, 196, 15, 0.2); color: #f1c40f; }
+
+        #word-display { 
+            font-size: 1.8rem; 
+            letter-spacing: 4px; 
+            margin: 10px 0; 
+            font-weight: bold; 
+            color: #f1c40f; 
+        }
+
+        .input-group { 
+            margin: 10px 0; 
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        input { 
+            padding: 8px; 
+            width: 40px; 
+            font-size: 1.2rem; 
+            text-align: center; 
+            border-radius: 8px; 
+            border: none; 
+            background: white;
+            color: #2c3e50;
+            text-transform: uppercase; 
+            outline: none;
+        }
+
+        button { 
+            padding: 8px 15px; 
+            font-size: 0.9rem; 
+            font-weight: bold;
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            background: #2ecc71; 
+            color: white; 
+        }
+
+        .hint-btn {
+            background: #f39c12;
+            margin-top: 5px;
+            width: 100%;
+            font-size: 0.8rem;
+            padding: 6px;
+        }
+
+        .hint-btn:disabled {
+            background: #7f8c8d;
+            opacity: 0.5;
+        }
+
+        .status { margin-top: 10px; font-size: 0.9rem; font-weight: bold; min-height: 20px; }
+        .reset-btn { margin-top: 8px; background: rgba(255,255,255,0.2); color: white; width: 100%; padding: 6px; font-size: 0.8rem; }
+
+        .particle { position: absolute; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="game-container">
+        <div class="stats-row">
+            <div id="lives">Nyawa: 6</div>
+            <div id="coins">🪙 0</div>
+        </div>
+
+        <div id="char-visual" class="character-box">😐</div>
+        
+        <h3 style="margin: 0; font-size: 1.2rem;">TEBAK KATA</h3>
+        
+        <div id="word-display">...</div>
+        
+        <div class="input-group">
+            <input type="text" id="letter" maxlength="1" autofocus autocomplete="off">
+            <button onclick="guess()">OK</button>
+        </div>
+
+        <button id="buy-hint-btn" class="hint-btn" onclick="buyHint()">
+            💡 Bantuan (50 Koin)
+        </button>
+
+        <div id="message" class="status"></div>
+        <button onclick="resetGame()" class="reset-btn">Lanjut</button>
+    </div>
+
+    <script>
+        const words = ["TAS", "AIR", "CAT", "API", "BUKU", "MEJA", "SAPI", "PISANG", "KERETA", "GADJAH", "MATAHARI", "KOMPUTER", "ASTRONOT"];
+        let selectedWord = "", guessedLetters = [], lives = 6, totalCoins = 0;
+        const HINT_COST = 50;
+        const charVisual = document.getElementById('char-visual');
+        const hintBtn = document.getElementById('buy-hint-btn');
+
+        function setReaction(type) {
+            charVisual.className = "character-box"; 
+            void charVisual.offsetWidth; 
+            switch(type) {
+                case 'correct': charVisual.innerText = "😃"; charVisual.classList.add('jump'); break;
+                case 'wrong': charVisual.innerText = "😵"; charVisual.classList.add('sad'); break;
+                case 'win': charVisual.innerText = "🥳"; charVisual.classList.add('jump'); break;
+                case 'lose': charVisual.innerText = "💀"; break;
+                case 'neutral': charVisual.innerText = "😐"; break;
+                case 'happy': charVisual.innerText = "🤩"; charVisual.classList.add('jump'); break;
+            }
+        }
+
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 8; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.backgroundColor = color;
+                p.style.width = '4px'; p.style.height = '4px';
+                p.style.borderRadius = '50%';
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 30 + Math.random() * 30;
+                p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+                p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+                p.style.left = x + 'px'; p.style.top = y + 'px';
+                p.style.animation = 'explode 0.4s ease-out forwards';
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 400);
+            }
+        }
+
+        function resetGame() {
+            selectedWord = words[Math.floor(Math.random() * words.length)];
+            guessedLetters = [selectedWord[0]];
+            if (selectedWord.length > 5) guessedLetters.push(selectedWord[1]);
+            lives = 6;
+            document.getElementById('message').innerText = "";
+            document.getElementById('letter').disabled = false;
+            setReaction('neutral');
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            let display = "", win = true, hiddenLetters = [];
+            for (let char of selectedWord) {
+                if (guessedLetters.includes(char)) { display += char + " "; } 
+                else { display += "_ "; win = false; if (!hiddenLetters.includes(char)) hiddenLetters.push(char); }
+            }
+            document.getElementById('word-display').innerText = display;
+            document.getElementById('lives').innerText = "Nyawa: " + lives;
+            document.getElementById('coins').innerText = "🪙 " + totalCoins;
+            hintBtn.disabled = (totalCoins < HINT_COST || win || lives <= 0 || hiddenLetters.length === 0);
+
+            if (win) {
+                let reward = selectedWord.length > 6 ? 50 : (selectedWord.length > 4 ? 25 : 10);
+                totalCoins += reward;
+                document.getElementById('message').innerText = `+${reward} Koin!`;
+                document.getElementById('message').style.color = "#2ecc71";
+                document.getElementById('letter').disabled = true;
+                setReaction('win');
+            } else if (lives <= 0) {
+                document.getElementById('message').innerText = "Kalah! Kata: " + selectedWord;
+                document.getElementById('message').style.color = "#ff7675";
+                document.getElementById('letter').disabled = true;
+                setReaction('lose');
+            }
+        }
+
+        function buyHint() {
+            if (totalCoins >= HINT_COST) {
+                let rem = [...selectedWord].filter(c => !guessedLetters.includes(c));
+                if (rem.length > 0) {
+                    totalCoins -= HINT_COST;
+                    guessedLetters.push(rem[Math.floor(Math.random() * rem.length)]);
+                    setReaction('happy');
+                    updateDisplay();
+                }
+            }
+        }
+
+        function guess() {
+            const input = document.getElementById('letter');
+            const char = input.value.toUpperCase().trim();
+            if (!char || guessedLetters.includes(char) || lives <= 0) { input.value = ""; return; }
+            guessedLetters.push(char);
+            if (selectedWord.includes(char)) { setReaction('correct'); } 
+            else { lives--; setReaction('wrong'); }
+            input.value = ""; input.focus();
+            updateDisplay();
+        }
+
+        document.getElementById('letter').addEventListener('keypress', (e) => { if (e.key === 'Enter') guess(); });
+        resetGame();
+    </script>
+    <style>
+        @keyframes explode {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+    </style>
+</body>
+</html>
